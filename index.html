@@ -1,0 +1,513 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Dashboard Analitik — Insight Center</title>
+  <meta name="description" content="Dashboard analitik interaktif, responsive, dengan KPI, chart, filter dan tabel data. Prototype berbasis HTML/CSS/JS." />
+
+  <!-- Chart.js CDN -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+
+  <!-- Google Font -->
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap" rel="stylesheet">
+
+  <style>
+    :root{
+      --bg: #f6f8fb;
+      --card: #ffffff;
+      --muted: #6b7280;
+      --primary: #2563eb;
+      --accent: #7c3aed;
+      --success: #10b981;
+      --danger: #ef4444;
+      --radius:12px;
+      --shadow: 0 8px 28px rgba(16,24,40,0.06);
+      --glass: rgba(255,255,255,0.7);
+    }
+    *{box-sizing:border-box}
+    html,body{height:100%}
+    body{
+      margin:0;
+      font-family:Inter, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial;
+      background: linear-gradient(180deg,#eef2ff 0%, var(--bg) 100%);
+      color:#0f172a;
+      -webkit-font-smoothing:antialiased;
+      -moz-osx-font-smoothing:grayscale;
+      padding:20px;
+    }
+
+    .container{max-width:1200px;margin:0 auto}
+    header.topbar{
+      display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:18px;
+    }
+    .brand{display:flex;gap:12px;align-items:center}
+    .logo{width:48px;height:48px;border-radius:10px;background:linear-gradient(135deg,var(--primary),var(--accent));display:grid;place-items:center;color:#fff;font-weight:800;box-shadow:var(--shadow)}
+    .brand h1{margin:0;font-size:1.05rem}
+    .controls{display:flex;gap:10px;align-items:center}
+
+    .card{background:var(--card);border-radius:var(--radius);padding:14px;box-shadow:var(--shadow)}
+    .kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:12px}
+    .kpi{display:flex;flex-direction:column;gap:8px;padding:12px}
+    .kpi .value{font-weight:800;font-size:1.4rem}
+    .kpi .label{color:var(--muted);font-size:0.9rem}
+
+    .layout{display:grid;grid-template-columns: 320px 1fr;gap:16px}
+    aside.sidebar{display:flex;flex-direction:column;gap:12px}
+    .filters{display:flex;flex-direction:column;gap:10px}
+
+    .content-main{display:flex;flex-direction:column;gap:12px}
+
+    .charts{display:grid;grid-template-columns:1fr 400px;gap:12px}
+    .chart-box{padding:12px}
+
+    .table-wrap{overflow:auto}
+    table{width:100%;border-collapse:collapse}
+    th,td{padding:10px;border-bottom:1px solid #eef2f7;text-align:left;font-size:0.95rem}
+    thead th{color:var(--muted);font-weight:700;background:transparent}
+
+    .controls-row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+
+    .btn{background:var(--primary);color:white;border:0;padding:10px 12px;border-radius:10px;cursor:pointer;font-weight:700}
+    .btn.ghost{background:transparent;color:var(--primary);border:1px solid rgba(37,99,235,0.12)}
+    .small{font-size:0.9rem;color:var(--muted)}
+    .muted{color:var(--muted)}
+
+    .legend{display:flex;gap:8px;flex-wrap:wrap}
+    .legend .item{display:flex;gap:8px;align-items:center;font-size:0.9rem;color:var(--muted)}
+    .dot{width:12px;height:12px;border-radius:4px;display:inline-block}
+
+    @media (max-width:1000px){
+      .layout{grid-template-columns:1fr}
+      .charts{grid-template-columns:1fr}
+      .kpis{grid-template-columns:repeat(2,1fr)}
+    }
+
+    /* tiny utilities */
+    input,select{padding:8px;border-radius:8px;border:1px solid #e6eef9;background:#fff}
+    .range-row{display:flex;gap:8px;align-items:center}
+    .center{text-align:center}
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header class="topbar">
+      <div class="brand">
+        <div class="logo">DA</div>
+        <div>
+          <h1>Dashboard Analitik</h1>
+          <div class="small muted">Overview performa produk, trafik & konversi</div>
+        </div>
+      </div>
+
+      <div class="controls">
+        <div class="small muted">Periode</div>
+        <div class="range-row">
+          <input type="date" id="fromDate" />
+          <div class="small muted">—</div>
+          <input type="date" id="toDate" />
+        </div>
+        <select id="segment">
+          <option value="all">Semua Segmen</option>
+          <option value="web">Web</option>
+          <option value="mobile">Mobile</option>
+          <option value="marketplace">Marketplace</option>
+        </select>
+        <button class="btn" id="applyBtn">Apply</button>
+      </div>
+    </header>
+
+    <section class="kpis">
+      <div class="card kpi" id="kpi-revenue">
+        <div class="label">Pendapatan</div>
+        <div class="value" id="valRevenue">Rp 0</div>
+        <div class="small muted" id="revChange">—</div>
+      </div>
+
+      <div class="card kpi" id="kpi-orders">
+        <div class="label">Pesanan</div>
+        <div class="value" id="valOrders">0</div>
+        <div class="small muted" id="ordersChange">—</div>
+      </div>
+
+      <div class="card kpi" id="kpi-aov">
+        <div class="label">AOV (Average Order Value)</div>
+        <div class="value" id="valAov">Rp 0</div>
+        <div class="small muted" id="aovChange">—</div>
+      </div>
+
+      <div class="card kpi" id="kpi-cr">
+        <div class="label">Conversion Rate</div>
+        <div class="value" id="valCr">0%</div>
+        <div class="small muted" id="crChange">—</div>
+      </div>
+    </section>
+
+    <div class="layout">
+      <aside class="sidebar">
+        <div class="card filters">
+          <div style="font-weight:700">Filters</div>
+          <div class="small muted">Filter data dan segmen</div>
+
+          <div style="margin-top:8px">
+            <label class="small muted">Channel</label>
+            <select id="channelFilter">
+              <option value="all">Semua Channel</option>
+              <option value="organic">Organic</option>
+              <option value="ads">Ads</option>
+              <option value="email">Email</option>
+              <option value="referral">Referral</option>
+            </select>
+          </div>
+
+          <div>
+            <label class="small muted">Kategori Produk</label>
+            <select id="categoryFilter">
+              <option value="all">Semua Kategori</option>
+            </select>
+          </div>
+
+          <div>
+            <label class="small muted">Granularitas</label>
+            <select id="granularity">
+              <option value="daily">Harian</option>
+              <option value="weekly">Mingguan</option>
+              <option value="monthly">Bulanan</option>
+            </select>
+          </div>
+
+          <div style="display:flex;gap:8px;margin-top:8px">
+            <button class="btn" id="refreshBtn">Refresh</button>
+            <button class="btn ghost" id="exportCsv">Export CSV</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <div style="font-weight:700">Top Produk</div>
+          <ol id="topProducts" style="padding-left:18px;margin-top:8px" class="muted"></ol>
+        </div>
+
+        <div class="card">
+          <div style="font-weight:700">Segment Insight</div>
+          <div class="muted" id="segmentInsight" style="margin-top:8px">Pilih periode dan segment untuk melihat insight</div>
+        </div>
+      </aside>
+
+      <main class="content-main">
+        <div class="charts">
+          <div class="card chart-box">
+            <div style="display:flex;align-items:center;gap:12px;justify-content:space-between">
+              <div>
+                <div style="font-weight:700">Pendapatan & Pesanan</div>
+                <div class="small muted">Tren waktu</div>
+              </div>
+              <div class="legend">
+                <div class="item"><span class="dot" style="background:rgba(37,99,235,1)"></span> Revenue</div>
+                <div class="item"><span class="dot" style="background:rgba(16,185,129,1)"></span> Orders</div>
+              </div>
+            </div>
+
+            <canvas id="revenueChart" style="margin-top:12px;max-height:320px"></canvas>
+          </div>
+
+          <div class="card chart-box">
+            <div style="display:flex;align-items:center;justify-content:space-between">
+              <div>
+                <div style="font-weight:700">Funnel & Konversi</div>
+                <div class="small muted">Langkah utama funnel</div>
+              </div>
+            </div>
+
+            <canvas id="funnelChart" style="margin-top:12px;max-height:280px"></canvas>
+            <div style="margin-top:10px" id="funnelDetail" class="small muted"></div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div style="display:flex;align-items:center;justify-content:space-between">
+            <div>
+              <div style="font-weight:700">Tabel Transaksi Sampel</div>
+              <div class="small muted">Detail order (demo)</div>
+            </div>
+            <div class="controls-row">
+              <input placeholder="Cari (NIS/produk/ID)" id="searchTable" />
+              <select id="rowsPerPage"><option>10</option><option>20</option><option>50</option></select>
+            </div>
+          </div>
+
+          <div class="table-wrap" style="margin-top:12px">
+            <table aria-label="Tabel transaksi">
+              <thead>
+                <tr><th>ID</th><th>Tanggal</th><th>Produk</th><th>Channel</th><th>Nilai (Rp)</th><th>Status</th></tr>
+              </thead>
+              <tbody id="tableBody"></tbody>
+            </table>
+          </div>
+
+          <div style="display:flex;justify-content:flex-end;margin-top:8px">
+            <div class="small muted" id="tableMeta"></div>
+          </div>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <script>
+    // Demo analytics dashboard: generate sample data, render charts, filters and table.
+    (() => {
+      // Utilities
+      const $ = id => document.getElementById(id);
+      const formatCurrency = v => 'Rp ' + v.toLocaleString('id-ID');
+
+      // DOM
+      const fromDateEl = $('fromDate'), toDateEl = $('toDate'), applyBtn = $('applyBtn');
+      const channelFilter = $('channelFilter'), categoryFilter = $('categoryFilter'), granularity = $('granularity');
+      const refreshBtn = $('refreshBtn'), exportCsv = $('exportCsv'), segmentEl = $('segment');
+      const valRevenue = $('valRevenue'), valOrders = $('valOrders'), valAov = $('valAov'), valCr = $('valCr');
+      const revChange = $('revChange'), ordersChange = $('ordersChange'), aovChange = $('aovChange'), crChange = $('crChange');
+      const topProducts = $('topProducts'), segmentInsight = $('segmentInsight');
+      const tableBody = $('tableBody'), tableMeta = $('tableMeta'), searchTable = $('searchTable'), rowsPerPage = $('rowsPerPage');
+
+      // Charts
+      let revenueChart, funnelChart;
+
+      // demo product list
+      const CATEGORIES = ['Elektronik','Fashion','Rumah Tangga','Kecantikan','Olahraga'];
+      // ensure categories in filter
+      CATEGORIES.forEach(c => {
+        const o = document.createElement('option'); o.value = c; o.textContent = c; categoryFilter.appendChild(o);
+      });
+
+      // sample generator
+      function generateSampleData(from, to, gran='daily', segment='all') {
+        // returns {dates:[], metrics: [{date, revenue, orders, sessions, product}] , transactions: [...]}
+        const oneDay = 24*60*60*1000;
+        const start = new Date(from); const end = new Date(to);
+        const days = Math.max(1, Math.round((end - start) / oneDay) + 1);
+        const dates = [];
+        for (let i=0;i<days;i++){
+          const d = new Date(start.getTime() + i*oneDay);
+          dates.push(d.toISOString().slice(0,10));
+        }
+
+        const metrics = [];
+        const transactions = [];
+        const channels = ['organic','ads','email','referral'];
+        for (let i=0;i<dates.length;i++){
+          const date = dates[i];
+          // simulate seasonal trend + noise
+          const baseSessions = 300 + Math.round(200 * Math.sin(i/7) + Math.random()*120);
+          const segmentFactor = segment === 'mobile' ? 1.1 : segment === 'marketplace' ? 0.9 : 1;
+          const sessions = Math.max(30, Math.round(baseSessions * segmentFactor * (1 + (Math.random()-0.5)*0.15)));
+          const conversionRate = 0.02 + Math.abs(Math.sin(i/10))*0.01 + (Math.random()-0.5)*0.005; // 1.5% - 4.0%
+          const orders = Math.round(sessions * conversionRate);
+          const avgOrder = 120000 + Math.round(70000 * Math.abs(Math.cos(i/6)) + Math.random()*20000);
+          const revenue = orders * avgOrder;
+
+          metrics.push({date, revenue, orders, sessions, avgOrder, conversionRate});
+
+          // generate transactions (limit to orders count)
+          for (let j=0;j<orders;j++){
+            const id = `${date.replace(/-/g,'')}-${String(j+1).padStart(3,'0')}`;
+            const prod = `Produk ${Math.ceil(Math.random()*30)}`;
+            const cat = CATEGORIES[Math.floor(Math.random()*CATEGORIES.length)];
+            const ch = channels[Math.floor(Math.random()*channels.length)];
+            const value = Math.max(50000, Math.round(avgOrder * (0.6 + Math.random()*0.8)));
+            const status = Math.random() < 0.95 ? 'completed' : (Math.random()<0.5 ? 'refunded' : 'cancelled');
+            transactions.push({id,date,product:prod,category:cat,channel:ch,value,status});
+          }
+        }
+
+        return {dates,metrics,transactions};
+      }
+
+      // initial date range (last 30 days)
+      const today = new Date();
+      const prior = new Date(today.getTime() - 29*24*60*60*1000);
+      fromDateEl.value = prior.toISOString().slice(0,10);
+      toDateEl.value = today.toISOString().slice(0,10);
+
+      // render top products
+      function computeTopProducts(transactions){
+        const map = {};
+        transactions.forEach(t => {
+          map[t.product] = (map[t.product] || 0) + t.value;
+        });
+        const arr = Object.entries(map).map(([k,v])=>({product:k,value:v}));
+        arr.sort((a,b)=>b.value-a.value);
+        return arr.slice(0,6);
+      }
+
+      // update KPI and charts
+      function updateDashboard() {
+        const from = fromDateEl.value, to = toDateEl.value;
+        const segment = segmentEl.value;
+        const channel = channelFilter.value;
+        const category = categoryFilter.value;
+        const gran = granularity.value;
+
+        const data = generateSampleData(from, to, gran, segment);
+        // optionally filter transactions by channel/category
+        const transactions = data.transactions.filter(t => (channel === 'all' || t.channel === channel) && (category === 'all' || t.category === category));
+        const metrics = data.metrics;
+
+        // compute KPIs (sum)
+        const totalRevenue = metrics.reduce((s,m)=>s+m.revenue,0);
+        const totalOrders = metrics.reduce((s,m)=>s+m.orders,0);
+        const avgOrderValue = totalOrders ? Math.round(totalRevenue/totalOrders) : 0;
+        const totalSessions = metrics.reduce((s,m)=>s+m.sessions,0);
+        const conversionRate = totalSessions ? (totalOrders/totalSessions) : 0;
+
+        // compute change vs previous period (simple previous equal-length period)
+        const prevEnd = new Date(from); prevEnd.setDate(prevEnd.getDate() - 1);
+        const prevStart = new Date(prevEnd.getTime() - (new Date(to) - new Date(from)));
+        const prev = generateSampleData(prevStart.toISOString().slice(0,10), prevEnd.toISOString().slice(0,10), gran, segment);
+        const prevRevenue = prev.metrics.reduce((s,m)=>s+m.revenue,0) || 1;
+        const prevOrders = prev.metrics.reduce((s,m)=>s+m.orders,0) || 1;
+
+        // update KPI UI
+        valRevenue.textContent = formatCurrency(totalRevenue);
+        valOrders.textContent = totalOrders.toLocaleString('id-ID');
+        valAov.textContent = formatCurrency(avgOrderValue);
+        valCr.textContent = (conversionRate*100).toFixed(2) + '%';
+
+        revChange.textContent = `Δ ${( (totalRevenue - prevRevenue)/prevRevenue *100).toFixed(1)}% vs periode sebelumnya`;
+        ordersChange.textContent = `Δ ${( (totalOrders - prevOrders)/prevOrders *100).toFixed(1)}% vs periode sebelumnya`;
+        aovChange.textContent = '';
+        crChange.textContent = '';
+
+        // top products
+        const top = computeTopProducts(transactions);
+        topProducts.innerHTML = '';
+        top.forEach(t => {
+          const li = document.createElement('li');
+          li.textContent = `${t.product} — ${formatCurrency(t.value)}`;
+          topProducts.appendChild(li);
+        });
+
+        // segment insight text
+        segmentInsight.textContent = `Periode ${from} → ${to} • Channel: ${channel} • Kategori: ${category} • Segmen: ${segment}`;
+
+        // render revenue chart (line + orders as bars)
+        const labels = metrics.map(m => m.date);
+        const revenueData = metrics.map(m => Math.round(m.revenue));
+        const ordersData = metrics.map(m => m.orders);
+
+        if (revenueChart) revenueChart.destroy();
+        const ctx = $('revenueChart').getContext('2d');
+        revenueChart = new Chart(ctx, {
+          type: 'bar',
+          data: {
+            labels,
+            datasets: [
+              { type:'line', label:'Revenue', data: revenueData, borderColor: 'rgba(37,99,235,1)', backgroundColor: 'rgba(37,99,235,0.08)', yAxisID:'y1', tension:0.3, pointRadius:2 },
+              { type:'bar', label:'Orders', data: ordersData, backgroundColor: 'rgba(16,185,129,0.9)', yAxisID:'y', borderRadius:6 }
+            ]
+          },
+          options: {
+            responsive:true,
+            interaction:{mode:'index',intersect:false},
+            stacked:false,
+            scales:{
+              y: { position:'left', title:{display:true,text:'Orders'}, beginAtZero:true },
+              y1: { position:'right', title:{display:true,text:'Revenue (Rp)'}, beginAtZero:true, grid:{drawOnChartArea:false}, ticks:{callback: v => { return v >= 1000 ? 'Rp ' + Number(v).toLocaleString('id-ID') : v } } }
+            },
+            plugins:{legend:{display:false},tooltip:{callbacks:{label: ctx => {
+              const ds = ctx.dataset;
+              const val = ctx.raw;
+              if (ds.type === 'line') return ds.label + ': ' + formatCurrency(val);
+              return ds.label + ': ' + val;
+            }}}}
+          }
+        });
+
+        // funnel chart (simple horizontal bar representing funnel steps)
+        const funnelSteps = [
+          {label:'Sessions', value: Math.round(totalSessions)},
+          {label:'Add to Cart', value: Math.round(totalSessions * 0.12)},
+          {label:'Checkout', value: Math.round(totalSessions * 0.05)},
+          {label:'Orders', value: totalOrders}
+        ];
+        if (funnelChart) funnelChart.destroy();
+        const fctx = $('funnelChart').getContext('2d');
+        funnelChart = new Chart(fctx, {
+          type: 'bar',
+          data: {
+            labels: funnelSteps.map(s=>s.label),
+            datasets: [{label:'Funnel', data: funnelSteps.map(s=>s.value), backgroundColor:['#60a5fa','#7c3aed','#f59e0b','#10b981']}]
+          },
+          options: {
+            indexAxis:'y',
+            responsive:true,
+            plugins:{legend:{display:false},tooltip:{callbacks:{label: ctx => `${ctx.dataset.label}: ${ctx.raw}`}}}
+          }
+        });
+        // funnel detail summary
+        const convPercent = totalSessions ? ((totalOrders/totalSessions)*100).toFixed(2) : '0.00';
+        $('funnelDetail').textContent = `Conversion from sessions to orders: ${convPercent}% (${totalOrders} orders / ${totalSessions} sessions)`;
+
+        // render table (paginated)
+        renderTable(transactions);
+      }
+
+      // Table rendering with search & pagination
+      let currentTableData = [];
+      function renderTable(data) {
+        currentTableData = data.slice().reverse(); // newest first
+        applyTableControls();
+      }
+
+      function applyTableControls(){
+        const q = (searchTable.value || '').toLowerCase();
+        const perPage = parseInt(rowsPerPage.value,10) || 10;
+        const filtered = currentTableData.filter(r => {
+          if (!q) return true;
+          return r.id.toLowerCase().includes(q) || r.product.toLowerCase().includes(q) || r.category.toLowerCase().includes(q) || r.channel.toLowerCase().includes(q);
+        });
+        // show up to perPage
+        const subset = filtered.slice(0, perPage);
+        tableBody.innerHTML = '';
+        subset.forEach(t => {
+          const tr = document.createElement('tr');
+          tr.innerHTML = `<td>${t.id}</td><td>${t.date}</td><td>${t.product}</td><td>${t.channel}</td><td>${formatCurrency(t.value)}</td><td>${t.status}</td>`;
+          tableBody.appendChild(tr);
+        });
+        tableMeta.textContent = `Menampilkan ${subset.length} dari ${filtered.length} hasil (total transaksi: ${currentTableData.length})`;
+      }
+
+      // CSV export
+      function exportTableCsv(){
+        const headers = ['id','date','product','category','channel','value','status'];
+        const rows = currentTableData.map(r => headers.map(h => `"${String(r[h]||'').replace(/"/g,'""')}"`).join(','));
+        const csv = [headers.join(',')].concat(rows).join('\n');
+        const blob = new Blob([csv], {type:'text/csv;charset=utf-8;'});
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a'); a.href = url; a.download = `transactions_${fromDateEl.value}_${toDateEl.value}.csv`; a.click();
+        URL.revokeObjectURL(url);
+      }
+
+      // event wiring
+      applyBtn.addEventListener('click', updateDashboard);
+      refreshBtn.addEventListener('click', updateDashboard);
+      exportCsv.addEventListener('click', exportTableCsv);
+      searchTable.addEventListener('input', debounce(applyTableControls, 150));
+      rowsPerPage.addEventListener('change', applyTableControls);
+
+      // helpers
+      function debounce(fn, wait=200){ let t; return (...args)=>{ clearTimeout(t); t=setTimeout(()=>fn(...args), wait); }; }
+
+      // initial render
+      updateDashboard();
+
+      // small keyboard helper: press R to refresh
+      document.addEventListener('keydown', (e) => {
+        if (e.key.toLowerCase() === 'r' && !e.metaKey && !e.ctrlKey) { e.preventDefault(); updateDashboard(); }
+      });
+
+      // expose updateDashboard globally for debugging (optional)
+      window.updateDashboard = updateDashboard;
+
+    })();
+  </script>
+</body>
+</html>
